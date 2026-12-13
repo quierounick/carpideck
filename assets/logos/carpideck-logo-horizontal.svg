@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 120" width="510" height="180" role="img" aria-label="Carpideck">
+  <!-- Símbolo -->
+  <g transform="translate(10 10)">
+    <rect x="0" y="0" width="100" height="100" rx="18" fill="#5B4636"/>
+    <circle cx="53" cy="54" r="23" fill="none" stroke="#F7F3EC" stroke-width="13"
+            stroke-dasharray="108 37" stroke-dashoffset="18" stroke-linecap="round"
+            transform="rotate(-40 53 54)"/>
+    <path d="M6 50 L50 6" stroke="#E8A33D" stroke-width="9" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="132" y="76" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="44"
+        font-weight="700" fill="#2B2622" letter-spacing="-1">Carpideck</text>
+  <text x="134" y="100" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="13"
+        font-weight="500" fill="#B07B4F" letter-spacing="3">CARPINTERÍA · SAAS</text>
+</svg>

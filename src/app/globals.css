@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 20 15% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 20 15% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 20 15% 15%;
+    --primary: 25 35% 28%; /* walnut */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 30 25% 92%; /* cream */
+    --secondary-foreground: 25 35% 28%;
+    --muted: 30 25% 92%;
+    --muted-foreground: 25 15% 45%;
+    --accent: 30 25% 92%;
+    --accent-foreground: 25 35% 28%;
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 110 50% 45%;
+    --success-foreground: 0 0% 98%;
+    --border: 30 20% 85%;
+    --input: 30 20% 85%;
+    --ring: 25 35% 28%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 20 15% 10%;
+    --foreground: 30 25% 95%;
+    --card: 20 15% 12%;
+    --card-foreground: 30 25% 95%;
+    --popover: 20 15% 12%;
+    --popover-foreground: 30 25% 95%;
+    --primary: 30 30% 55%;
+    --primary-foreground: 20 15% 10%;
+    --secondary: 20 15% 18%;
+    --secondary-foreground: 30 25% 95%;
+    --muted: 20 15% 18%;
+    --muted-foreground: 30 15% 60%;
+    --accent: 20 15% 18%;
+    --accent-foreground: 30 25% 95%;
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 20 15% 25%;
+    --input: 20 15% 25%;
+    --ring: 30 30% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Carpideck custom utilities */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Print styles for cutting plans */
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+    .print-only {
+      display: block !important;
+    }
+    @page {
+      margin: 1cm;
+      size: A4;
+    }
+  }
+}
+
+/* Focus visible for accessibility */
+@layer base {
+  *:focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+/* Animation for cutting preview */
+@keyframes piece-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-piece-appear {
+  animation: piece-appear 0.3s ease-out forwards;
+}
+
+/* Table styles */
+@layer components {
+  .data-table {
+    @apply w-full caption-bottom text-sm;
+  }
+  .data-table th {
+    @apply h-12 px-4 text-left align-middle font-medium text-muted-foreground;
+  }
+  .data-table td {
+    @apply p-4 align-middle border-t;
+  }
+}

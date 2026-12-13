@@ -1,0 +1,794 @@
+// Carpideck - Prisma Schema
+// Multi-tenant SaaS para carpinterías de madera
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum Role {
+  GERENTE
+  COMERCIAL
+  CARPINTERO
+  SUPER_ADMIN
+}
+
+enum QuoteStatus {
+  BORRADOR
+  ENVIADO
+  ACEPTADO
+  RECHAZADO
+}
+
+enum ProjectStatus {
+  ACTIVO
+  COMPLETADO
+  FACTURADO
+  CANCELADO
+}
+
+enum WorkflowStepStatus {
+  PENDIENTE
+  EN_PROGRESO
+  COMPLETADO
+  BLOQUEADO
+}
+
+enum WorkEntryType {
+  TALLER
+  MONTAJE
+}
+
+enum MaterialType {
+  TABLERO
+  HERRAJE
+  ACABADO
+  CONSUMIBLE
+}
+
+enum MaterialUnit {
+  M2
+  ML
+  UD
+  HORA
+}
+
+enum StockMovementType {
+  ENTRADA
+  SALIDA
+  AJUSTE
+  CONSUMO
+}
+
+enum PurchaseOrderStatus {
+  BORRADOR
+  ENVIADO
+  CONFIRMADO
+  RECIBIDO_PARCIAL
+  RECIBIDO_TOTAL
+  CANCELADO
+}
+
+enum SupplierDeliveryNoteStatus {
+  PENDIENTE
+  VALIDADO
+  CONTABILIZADO
+  RECHAZADO
+}
+
+enum InvoiceStatus {
+  EMITIDA
+  COBRADA
+  PARCIAL
+  ANULADA
+}
+
+enum DeliveryNoteStatus {
+  BORRADOR
+  ENTREGADO
+  FIRMADO
+  DEVUELTO
+}
+
+enum OffcutStatus {
+  DISPONIBLE
+  RESERVADO
+  USADO
+  DESECHADO
+}
+
+enum CutPlanStatus {
+  BORRADOR
+  OPTIMIZADO
+  APROBADO
+  EN_PRODUCCION
+  COMPLETADO
+}
+
+// ============================================
+// IDENTITY & TENANCY
+// ============================================
+
+model Organization {
+  id                String   @id @default(cuid())
+  name              String
+  nif               String?  @unique
+  address           String?
+  logoUrl           String?
+  plan              String   @default("FREE")
+  vatConfig         Json?    // { ivaDefault: 21, series: {...} }
+  verifactuConfig   Json?    // configuración Verifactu
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  users             Membership[]
+  clients           Client[]
+  materials         Material[]
+  quotes            Quote[]
+  projects          Project[]
+  suppliers         Supplier[]
+  purchaseOrders    PurchaseOrder[]
+  deliveryNotes     DeliveryNote[]
+  invoices          Invoice[]
+  cutPlans          CutPlan[]
+  stockMovements    StockMovement[]
+  workEntries       WorkEntry[]
+  offcuts           Offcut[]
+  workflowTemplates WorkflowTemplate[]
+  warehouses        Warehouse[]
+  supplierDeliveryNotes SupplierDeliveryNote[]
+  vatRates          VatRate[]
+  invoiceSeries     InvoiceSeries[]
+
+  @@index([nif])
+}
+
+model VatRate {
+  id              String   @id @default(cuid())
+  organizationId  String
+  name            String   // "General", "Reducido", "Superreducido", "Exento"
+  rate            Float    // 21, 10, 4, 0
+  isDefault       Boolean  @default(false)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, rate])
+  @@index([organizationId])
+}
+
+model InvoiceSeries {
+  id              String   @id @default(cuid())
+  organizationId  String
+  code            String   // "A", "B", "RECT", "PROF"
+  name            String   // "Facturas estándar", "Rectificativas", "Proforma"
+  currentNumber   Int      @default(0)
+  prefix          String?  // "FAC-", "PROF-"
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  passwordHash      String
+  name              String
+  role              Role     @default(CARPINTERO)
+  active            Boolean  @default(true)
+  twoFactorEnabled  Boolean  @default(false)
+  twoFactorSecret   String?
+  refreshTokenHash  String?
+  refreshTokenExp   DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  memberships       Membership[]
+  workEntries       WorkEntry[]
+  assignedSteps     WorkflowStep[] @relation("AssignedSteps")
+  createdQuotes     Quote[]        @relation("CreatedQuotes")
+  createdProjects   Project[]      @relation("CreatedProjects")
+  stockMovements    StockMovement[]
+
+  @@index([email])
+}
+
+model Membership {
+  id                String      @id @default(cuid())
+  userId            String
+  organizationId    String
+  role              Role        @default(CARPINTERO)
+  createdAt         DateTime    @default(now())
+
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+// ============================================
+// CRM
+// ============================================
+
+model Client {
+  id                String   @id @default(cuid())
+  organizationId    String
+  name              String
+  nif               String?
+  email             String?
+  phone             String?
+  workAddress       String?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quotes            Quote[]
+  projects          Project[]
+  deliveryNotes     DeliveryNote[]
+  invoices          Invoice[]
+  files             ClientFile[]
+
+  @@index([organizationId, name])
+  @@index([organizationId, nif])
+}
+
+model ClientFile {
+  id                String   @id @default(cuid())
+  clientId          String
+  type              String   // PLANO, FOTO, DOCUMENTO
+  url               String
+  date              DateTime @default(now())
+
+  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+// ============================================
+// CATALOG
+// ============================================
+
+model Material {
+  id                String       @id @default(cuid())
+  organizationId    String
+  sku               String
+  name              String
+  type              MaterialType
+  unit              MaterialUnit
+  width             Float?
+  height            Float?
+  thickness         Float?
+  costPrice         Float        @default(0)
+  salePrice         Float        @default(0)
+  minStock          Float        @default(0)
+  family            String?
+  description       String?
+  imageUrl          String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteLines        QuoteLine[]
+  purchaseOrderLines PurchaseOrderLine[]
+  supplierDeliveryNoteLines SupplierDeliveryNoteLine[]
+  cutPlanSheets     CutPlanSheet[]
+  offcuts           Offcut[]
+  stockMovements    StockMovement[]
+  stocks            Stock[]
+  priceBooks        PriceBook[]
+
+  @@unique([organizationId, sku])
+  @@index([organizationId, type])
+  @@index([organizationId, family])
+}
+
+model PriceBook {
+  id                String   @id @default(cuid())
+  materialId        String
+  price             Float
+  validFrom         DateTime
+  validTo           DateTime?
+
+  material          Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([materialId, validFrom])
+}
+
+// ============================================
+// QUOTES
+// ============================================
+
+model Quote {
+  id                String       @id @default(cuid())
+  organizationId    String
+  clientId          String
+  number            String
+  status            QuoteStatus  @default(BORRADOR)
+  date              DateTime     @default(now())
+  validUntil        DateTime?
+  conditions        String?
+  vatRate           Float        @default(21)
+  total             Float        @default(0)
+  margin            Float        @default(0)
+  pdfUrl            String?
+  createdById       String
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client            Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdBy         User         @relation("CreatedQuotes", fields: [createdById], references: [id])
+  lines             QuoteLine[]
+  project           Project?
+  invoices          Invoice[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+}
+
+model QuoteLine {
+  id                String   @id @default(cuid())
+  quoteId           String
+  type              String   // PARTIDA, MATERIAL, MANO_OBRA, MEDICION
+  description       String
+  materialId        String?
+  quantity          Float    @default(1)
+  unit              String
+  unitPrice         Float    @default(0)
+  unitCost          Float    @default(0)
+  width             Float?
+  height            Float?
+  total             Float    @default(0)
+  margin            Float    @default(0)
+  sortOrder         Int      @default(0)
+
+  quote             Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  material          Material? @relation(fields: [materialId], references: [id])
+
+  @@index([quoteId])
+}
+
+// ============================================
+// PROJECTS
+// ============================================
+
+model Project {
+  id                String         @id @default(cuid())
+  organizationId    String
+  quoteId           String?        @unique
+  clientId          String
+  name              String
+  status            ProjectStatus  @default(ACTIVO)
+  startDate         DateTime?
+  dueDate           DateTime?
+  budgetBase        Float          @default(0)
+  realCost          Float          @default(0)
+  margin            Float          @default(0)
+  createdById       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote             Quote?         @relation(fields: [quoteId], references: [id])
+  client            Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdBy         User           @relation("CreatedProjects", fields: [createdById], references: [id])
+  workflowSteps     WorkflowStep[]
+  workEntries       WorkEntry[]
+  cutPlans          CutPlan[]
+  purchaseOrders    PurchaseOrder[]
+  deliveryNotes     DeliveryNote[]
+  invoices          Invoice[]
+  projectCost       ProjectCost?
+  supplierDeliveryNotes SupplierDeliveryNote[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+}
+
+model WorkflowTemplate {
+  id                String   @id @default(cuid())
+  organizationId    String
+  name              String
+  steps             Json     // [{name, estimatedHours, order}]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model WorkflowStep {
+  id                String               @id @default(cuid())
+  projectId         String
+  templateId        String?
+  order             Int
+  name              String
+  assignedUserId    String?
+  status            WorkflowStepStatus   @default(PENDIENTE)
+  plannedDate       DateTime?
+  estimatedHours    Float?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  project           Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedUser      User?                @relation("AssignedSteps", fields: [assignedUserId], references: [id])
+  workEntries       WorkEntry[]
+
+  @@index([projectId])
+  @@index([assignedUserId])
+}
+
+model WorkEntry {
+  id                String        @id @default(cuid())
+  projectId         String
+  userId            String
+  stepId            String?
+  organizationId    String
+  date              DateTime      @default(now())
+  hours             Float
+  type              WorkEntryType
+  description       String?
+  createdAt         DateTime      @default(now())
+
+  project           Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user              User          @relation(fields: [userId], references: [id])
+  step              WorkflowStep? @relation(fields: [stepId], references: [id])
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, date])
+  @@index([userId, date])
+  @@index([organizationId])
+}
+
+// ============================================
+// CUTTING (NESTING 2D)
+// ============================================
+
+model CutPlan {
+  id                String         @id @default(cuid())
+  organizationId    String
+  projectId         String
+  name              String
+  status            CutPlanStatus  @default(BORRADOR)
+  efficiency        Float          @default(0)
+  sheetsCount       Int            @default(0)
+  kerf              Float          @default(3)   // mm
+  trimming          Float          @default(0)   // mm
+  pdfUrl            String?        // URL del PDF despiece en S3
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project           Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sheets            CutPlanSheet[]
+
+  @@index([organizationId, projectId])
+}
+
+model CutPlanSheet {
+  id                String   @id @default(cuid())
+  cutPlanId         String
+  materialId        String
+  index             Int
+  width             Float
+  height            Float
+  cost              Float
+  createdAt         DateTime @default(now())
+
+  cutPlan           CutPlan  @relation(fields: [cutPlanId], references: [id], onDelete: Cascade)
+  material          Material @relation(fields: [materialId], references: [id])
+  pieces            PlacedPiece[]
+  offcuts           Offcut[]
+
+  @@index([cutPlanId])
+}
+
+model PlacedPiece {
+  id                String   @id @default(cuid())
+  sheetId           String
+  partName          String
+  width             Float
+  height            Float
+  x                 Float
+  y                 Float
+  rotation          Boolean  @default(false)
+  grainDirection    Boolean  @default(false) // true = seguir veta
+  createdAt         DateTime @default(now())
+
+  sheet             CutPlanSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  @@index([sheetId])
+}
+
+model Offcut {
+  id                String       @id @default(cuid())
+  organizationId    String
+  materialId        String
+  width             Float
+  height            Float
+  thickness         Float?
+  sourceSheetId     String?
+  status            OffcutStatus @default(DISPONIBLE)
+  location          String?      // estantería, zona
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  material          Material     @relation(fields: [materialId], references: [id])
+  sourceSheet       CutPlanSheet? @relation(fields: [sourceSheetId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([organizationId, materialId])
+}
+
+// ============================================
+// INVENTORY
+// ============================================
+
+model StockMovement {
+  id                String               @id @default(cuid())
+  organizationId    String
+  materialId        String
+  type              StockMovementType
+  quantity          Float
+  reference         String?              // nº albarán, proyecto, etc.
+  referenceType     String?              // DELIVERY_NOTE, PROJECT, PURCHASE, MANUAL
+  userId            String
+  date              DateTime             @default(now())
+
+  organization      Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  material          Material             @relation(fields: [materialId], references: [id])
+  user              User                 @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, materialId, date])
+  @@index([organizationId, referenceType, reference])
+}
+
+model Warehouse {
+  id                String   @id @default(cuid())
+  organizationId    String
+  name              String
+  location          String?
+  createdAt         DateTime @default(now())
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stocks            Stock[]
+}
+
+model Stock {
+  id                String     @id @default(cuid())
+  warehouseId       String
+  materialId        String
+  quantity          Float      @default(0)
+
+  warehouse         Warehouse  @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  material          Material   @relation(fields: [materialId], references: [id])
+
+  @@unique([warehouseId, materialId])
+}
+
+// ============================================
+// PURCHASING
+// ============================================
+
+model Supplier {
+  id                String   @id @default(cuid())
+  organizationId    String
+  name              String
+  nif               String?
+  contact           String?
+  deliveryDays      Int      @default(7)
+  email             String?
+  phone             String?
+  address           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrders    PurchaseOrder[]
+  deliveryNotes     SupplierDeliveryNote[]
+
+  @@index([organizationId, name])
+}
+
+model PurchaseOrder {
+  id                String                @id @default(cuid())
+  organizationId    String
+  supplierId        String
+  number            String
+  status            PurchaseOrderStatus   @default(BORRADOR)
+  date              DateTime              @default(now())
+  projectId         String?
+  total             Float                 @default(0)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier          Supplier              @relation(fields: [supplierId], references: [id])
+  project           Project?              @relation(fields: [projectId], references: [id])
+  lines             PurchaseOrderLine[]
+  deliveryNotes     SupplierDeliveryNote[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+}
+
+model PurchaseOrderLine {
+  id                String   @id @default(cuid())
+  purchaseOrderId   String
+  materialId        String
+  quantity          Float
+  price             Float
+  discount          Float    @default(0)
+
+  purchaseOrder     PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  material          Material      @relation(fields: [materialId], references: [id])
+  deliveryNoteLines SupplierDeliveryNoteLine[]
+
+  @@index([purchaseOrderId])
+}
+
+model SupplierDeliveryNote {
+  id                String                      @id @default(cuid())
+  organizationId    String
+  purchaseOrderId   String?
+  supplierId        String
+  number            String
+  date              DateTime                    @default(now())
+  projectId         String?
+  total             Float                       @default(0)
+  fileUrl           String?
+  ocrText           String?
+  ocrConfidence     Float?
+  status            SupplierDeliveryNoteStatus  @default(PENDIENTE)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  organization      Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrder     PurchaseOrder?              @relation(fields: [purchaseOrderId], references: [id])
+  supplier          Supplier                    @relation(fields: [supplierId], references: [id])
+  project           Project?                    @relation(fields: [projectId], references: [id])
+  lines             SupplierDeliveryNoteLine[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, supplierId])
+}
+
+model SupplierDeliveryNoteLine {
+  id                        String   @id @default(cuid())
+  deliveryNoteId            String
+  materialId                String
+  purchaseOrderLineId       String?
+  supplierDescription       String
+  quantity                  Float
+  costPrice                 Float
+  batch                     String?
+  expiryDate                DateTime?
+
+  deliveryNote              SupplierDeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  material                  Material             @relation(fields: [materialId], references: [id])
+  purchaseOrderLine         PurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id])
+
+  @@index([deliveryNoteId])
+  @@index([materialId])
+}
+
+// ============================================
+// BILLING
+// ============================================
+
+model DeliveryNote {
+  id                String                 @id @default(cuid())
+  organizationId    String
+  projectId         String
+  clientId          String
+  number            String
+  date              DateTime               @default(now())
+  status            DeliveryNoteStatus     @default(BORRADOR)
+  signedBy          String?
+  signatureUrl      String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project           Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client            Client                 @relation(fields: [clientId], references: [id])
+  invoice           Invoice?
+  lines             DeliveryNoteLine[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+}
+
+model DeliveryNoteLine {
+  id                String   @id @default(cuid())
+  deliveryNoteId    String
+  concept           String
+  quantity          Float
+  unit              String   @default("UD")
+  price             Float    @default(0)
+  vat               Float    @default(21)
+
+  deliveryNote      DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryNoteId])
+}
+
+model Invoice {
+  id                String           @id @default(cuid())
+  organizationId    String
+  projectId         String
+  quoteId           String?
+  deliveryNoteId    String?          @unique
+  clientId          String
+  number            String
+  series            String           @default("A")
+  date              DateTime         @default(now())
+  base              Float            @default(0)
+  vat               Float            @default(0)
+  total             Float            @default(0)
+  status            InvoiceStatus    @default(EMITIDA)
+  verifactuStatus   String?
+  verifactuQr       String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  quote             Quote?           @relation(fields: [quoteId], references: [id])
+  deliveryNote      DeliveryNote?    @relation(fields: [deliveryNoteId], references: [id])
+  client            Client           @relation(fields: [clientId], references: [id])
+  lines             InvoiceLine[]
+
+  @@unique([organizationId, series, number])
+  @@index([organizationId, status])
+}
+
+model InvoiceLine {
+  id                String   @id @default(cuid())
+  invoiceId         String
+  concept           String
+  quantity          Float
+  price             Float
+  vat               Float
+
+  invoice           Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+// ============================================
+// ANALYTICS
+// ============================================
+
+model ProjectCost {
+  id                            String   @id @default(cuid())
+  projectId                     String   @unique
+  budgetedMaterialCost          Float    @default(0)
+  realMaterialCost              Float    @default(0)
+  budgetedHours                 Float    @default(0)
+  realHours                     Float    @default(0)
+  budgetedMargin                Float    @default(0)
+  realMargin                    Float    @default(0)
+  deviation                     Float    @default(0)
+  updatedAt                     DateTime @updatedAt
+
+  project                       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
