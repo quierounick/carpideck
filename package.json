@@ -71,7 +71,7 @@
     "cypress": "^13.15.0",
     "eslint": "8.57.0",
     "eslint-config-next": "14.2.16",
-    "postcss": "8.4.41",
+    "postcss": "8.5.23",
     "prettier": "3.3.3",
     "prettier-plugin-tailwindcss": "0.6.6",
     "prisma": "5.18.0",
