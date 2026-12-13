@@ -1,0 +1,65 @@
+version: 2
+updates:
+  # npm dependencies
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    groups:
+      # Group all dev dependencies
+      dev-dependencies:
+        patterns:
+          - "*"
+        dependency-type: "development"
+      # Group major Next.js updates separately
+      nextjs:
+        patterns:
+          - "next"
+          - "@types/react"
+          - "react"
+          - "react-dom"
+        dependency-type: "production"
+      # Group Prisma
+      prisma:
+        patterns:
+          - "prisma"
+          - "@prisma/client"
+        dependency-type: "production"
+      # Group Radix UI
+      radix-ui:
+        patterns:
+          - "@radix-ui/*"
+        dependency-type: "production"
+      # Group Cypress/Playwright
+      testing:
+        patterns:
+          - "cypress"
+          - "@playwright/test"
+          - "vitest"
+          - "@testing-library/*"
+        dependency-type: "development"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
