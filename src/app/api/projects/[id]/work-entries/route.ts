@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { WorkEntryType } from "@prisma/client";
+import { can, forbidden } from "@/lib/rbac";
 
 export async function POST(
   request: NextRequest,
@@ -15,8 +16,8 @@ export async function POST(
     const { organizationId, role, id: userId } = session.user;
     const { id: projectId } = await params;
 
-    if (role !== "SUPER_ADMIN" && !organizationId) {
-      return NextResponse.json({ error: "Organización requerida" }, { status: 400 });
+    if (!can(session.user, "projects:edit")) {
+      return forbidden();
     }
 
     const body = await request.json();
@@ -89,8 +90,8 @@ export async function GET(
     const { organizationId, role } = session.user;
     const { id: projectId } = await params;
 
-    if (role !== "SUPER_ADMIN" && !organizationId) {
-      return NextResponse.json({ error: "Organización requerida" }, { status: 400 });
+    if (!can(session.user, "projects:view")) {
+      return forbidden();
     }
 
     const { searchParams } = new URL(request.url);
