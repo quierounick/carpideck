@@ -1,0 +1,24 @@
+{
+  "testUser": {
+    "email": "gerente@demo.com",
+    "password": "demo123"
+  },
+  "testClient": {
+    "name": "Cliente Test",
+    "nif": "B12345678",
+    "email": "test@cliente.com",
+    "phone": "600123456",
+    "workAddress": "Calle Test 123",
+    "notes": "Cliente de prueba"
+  },
+  "testQuote": {
+    "date": "2026-01-15",
+    "validUntil": "2026-02-15",
+    "conditions": "50% al inicio, 50% a la entrega",
+    "vatRate": 21,
+    "lines": [
+      { "type": "MATERIAL", "description": "Tablero melamina 19mm", "quantity": 10, "unit": "UD", "unitPrice": 45 },
+      { "type": "MANO_OBRA", "description": "Montaje muebles", "quantity": 8, "unit": "HORA", "unitPrice": 35 }
+    ]
+  }
+}

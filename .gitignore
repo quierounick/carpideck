@@ -1,0 +1,36 @@
+# Dependencias y builds
+node_modules/
+.next/
+dist/
+build/
+out/
+
+# Entornos
+.env
+.env.local
+.env*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Cachés
+.cache/
+.turbo/
+
+# Tests / cobertura
+coverage/
+.nyc_output/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+
+# Datos locales
+*.sqlite
+*.sqlite3

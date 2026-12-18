@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="240" height="240" role="img" aria-label="Carpideck">
+  <!-- Tablero base (madera) -->
+  <rect x="10" y="10" width="100" height="100" rx="18" fill="#5B4636"/>
+  <!-- C (anillo con apertura) -->
+  <circle cx="63" cy="64" r="23" fill="none" stroke="#F7F3EC" stroke-width="13"
+          stroke-dasharray="108 37" stroke-dashoffset="18" stroke-linecap="round"
+          transform="rotate(-40 63 64)"/>
+  <!-- Línea de corte / sierra (ámbar) -->
+  <path d="M16 60 L60 16" stroke="#E8A33D" stroke-width="9" stroke-linecap="round" fill="none"/>
+</svg>
