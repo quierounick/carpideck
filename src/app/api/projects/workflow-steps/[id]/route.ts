@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { WorkflowStepStatus } from "@prisma/client";
+import { can, forbidden } from "@/lib/rbac";
 
 export async function PATCH(
   request: NextRequest,
@@ -14,6 +15,10 @@ export async function PATCH(
     }
     const { organizationId } = session.user;
     const { id: stepId } = await params;
+
+    if (!can(session.user, "projects:edit")) {
+      return forbidden();
+    }
 
     const body = await request.json();
     const { status, name, estimatedHours, plannedDate, assignedUserId } = body;
@@ -64,6 +69,10 @@ export async function DELETE(
     }
     const { organizationId } = session.user;
     const { id: stepId } = await params;
+
+    if (!can(session.user, "projects:edit")) {
+      return forbidden();
+    }
 
     // Verificar que la fase pertence al proyecto de la organización
     const step = await prisma.workflowStep.findFirst({
