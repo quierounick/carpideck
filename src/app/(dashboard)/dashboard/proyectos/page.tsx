@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ColumnConfig, KanbanBoard } from "@/components/kanban-board";
-import { PlusCircle, FileText, Settings, Trash2 } from "lucide-react";
+import { PlusCircle, FileText, Settings, Trash2, RotateCcw, Eye } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { useSearchParams } from "next/navigation";
@@ -23,6 +23,7 @@ interface ProjectWithSteps {
   status: "ACTIVO" | "COMPLETADO" | "FACTURADO" | "CANCELADO";
   startDate?: Date;
   dueDate?: Date;
+  deletedAt?: string | null;
   workflowSteps: Array<{
     id: string;
     name: string;
@@ -61,6 +62,9 @@ export default function ProyectosPage() {
   const [newProject, setNewProject] = useState({ name: "", clientId: "", budgetBase: "" });
   const [isPending, startTransition] = useTransition();
   const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
+  const [showTrash, setShowTrash] = useState(false);
+  const [deletedProjects, setDeletedProjects] = useState<ProjectWithSteps[]>([]);
+  const [loadingTrash, setLoadingTrash] = useState(false);
 
   // Open dialog if ?new=true
   useEffect(() => {
@@ -109,6 +113,21 @@ export default function ProyectosPage() {
     loadProjects();
   }, [session]);
 
+  const loadTrash = async () => {
+    setLoadingTrash(true);
+    try {
+      const res = await fetch(`/api/projects?includeDeleted=true`);
+      const data = await res.json();
+      const allProjects = Array.isArray(data) ? data : data.projects || [];
+      const deleted = allProjects.filter((p: ProjectWithSteps) => p.deletedAt);
+      setDeletedProjects(deleted);
+    } catch (error) {
+      console.error("Error cargando papelera:", error);
+    } finally {
+      setLoadingTrash(false);
+    }
+  };
+
   const handleCreateProject = async () => {
     // Refrescar clientes antes de crear
     try {
@@ -156,6 +175,23 @@ export default function ProyectosPage() {
     } catch (error: any) {
       console.error("Error eliminando proyecto:", error);
       alert(error.message || "No se pudo eliminar el proyecto");
+    }
+  };
+
+  const handleRestoreProject = async (project: ProjectWithSteps) => {
+    if (!confirm(`¿Restaurar el proyecto "${project.name}"?`)) return;
+
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Error al restaurar");
+
+      setDeletedProjects(prev => prev.filter(p => p.id !== project.id));
+      setProjects(prev => [data, ...prev]);
+      alert("Proyecto restaurado correctamente");
+    } catch (error: any) {
+      console.error("Error restaurando proyecto:", error);
+      alert(error.message || "No se pudo restaurar el proyecto");
     }
   };
 
@@ -210,6 +246,26 @@ export default function ProyectosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <h1 className="text-3xl font-bold">Proyectos Kanban</h1>
+        <div className="flex items-center gap-2">
+          {canDeleteProjects && (
+            <Button
+              variant={showTrash ? "default" : "outline"}
+              onClick={() => {
+                setShowTrash(!showTrash);
+                if (!showTrash) loadTrash();
+              }}
+              className="gap-1"
+            >
+              <Trash2 className="h-4 w-4" />
+              {showTrash ? "Ver proyectos" : "Papelera"}
+              {showTrash && deletedProjects.length > 0 && (
+                <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-xs">
+                  {deletedProjects.length}
+                </span>
+              )}
+            </Button>
+          )}
+        </div>
         <Dialog open={showDialog} onOpenChange={setShowDialog}>
           <DialogTrigger asChild>
             <Button>
@@ -263,8 +319,60 @@ export default function ProyectosPage() {
         </Dialog>
       </div>
 
-      <div className="grid gap-6">
-        {projects.map((project) => (
+      {showTrash && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-amber-800">
+              <Trash2 className="h-5 w-5" /> Papelera de proyectos
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loadingTrash ? (
+              <div className="p-8 text-center">Cargando papelera...</div>
+            ) : deletedProjects.length === 0 ? (
+              <div className="p-8 text-center text-amber-600">
+                <Trash2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>La papelera está vacía</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {deletedProjects.map((project) => (
+                  <Card key={project.id} className="border-amber-200">
+                    <CardContent className="p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-medium text-amber-900 truncate">{project.name}</h4>
+                          <div className="flex flex-wrap gap-3 text-sm text-amber-700 mt-1">
+                            <span>Cliente: {project.client.name}</span>
+                            {project.dueDate && (
+                              <span>Entrega: {new Date(project.dueDate).toLocaleDateString()}</span>
+                            )}
+                            <span className="bg-amber-100 px-2 py-0.5 rounded text-xs">
+                              Eliminado: {new Date(project.deletedAt!).toLocaleDateString("es-ES")}
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          variant="default"
+                          className="bg-green-600 hover:bg-green-700"
+                          onClick={() => handleRestoreProject(project)}
+                          disabled={loadingTrash}
+                        >
+                          <RotateCcw className="h-4 w-4 mr-1" /> Restaurar
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {!showTrash && (
+        <div className="grid gap-6">
+          {projects.map((project) => (
           <Card key={project.id}>
             <CardHeader>
               <CardTitle className="flex flex-wrap gap-3 items-center justify-between">
@@ -327,6 +435,7 @@ export default function ProyectosPage() {
           </Card>
         ))}
       </div>
-    </div>
+    )}
+  </div>
   );
 }

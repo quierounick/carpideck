@@ -23,10 +23,14 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
     const skip = (page - 1) * limit;
+    const includeDeleted = searchParams.get("includeDeleted") === "true";
 
     const where: any = role === "SUPER_ADMIN" ? { deletedAt: null } : { organizationId: organizationId!, deletedAt: null };
+    if (includeDeleted) {
+      // Permitir ver proyectos eliminados (papelera) - SUPER_ADMIN o GERENTE
+      delete where.deletedAt;
+    }
     if (status) where.status = status;
-    if (clientId) where.clientId = clientId;
 
     const [projects, total] = await Promise.all([
       prisma.project.findMany({

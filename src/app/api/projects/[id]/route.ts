@@ -194,3 +194,49 @@ export async function DELETE(
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }
 }
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+    }
+    const { organizationId, role } = session.user;
+    if (!can(session.user, "projects:edit")) return forbidden();
+
+    if (role !== "SUPER_ADMIN" && !organizationId) {
+      return NextResponse.json({ error: "Organización requerida" }, { status: 400 });
+    }
+
+    const { id } = await params;
+    const where = role === "SUPER_ADMIN" ? { id } : { id, organizationId: organizationId! };
+
+    const existing = await prisma.project.findFirst({ where });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Proyecto no encontrado" }, { status: 404 });
+    }
+
+    if (!existing.deletedAt) {
+      return NextResponse.json({ error: "El proyecto no está eliminado" }, { status: 400 });
+    }
+
+    // Restaurar: quitar deletedAt
+    const project = await prisma.project.update({
+      where: { id },
+      data: { deletedAt: null },
+      include: {
+        client: true,
+        workflowSteps: { orderBy: { order: "asc" } },
+      },
+    });
+
+    return NextResponse.json({ ...project, restored: true });
+  } catch (error) {
+    console.error("POST /api/projects/[id]/restore error:", error);
+    return NextResponse.json({ error: "Error interno" }, { status: 500 });
+  }
+}
