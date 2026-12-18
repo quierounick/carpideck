@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { can, forbidden } from "@/lib/rbac";
 
 export const dynamic = 'force-dynamic';
 
@@ -10,14 +11,15 @@ export async function GET(request: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
-    const { organizationId, role } = session.user;
 
-    if (role !== "SUPER_ADMIN" && !organizationId) {
-      return NextResponse.json({ error: "Organización requerida" }, { status: 400 });
+    if (!can(session.user, "settings:view")) {
+      return forbidden();
     }
 
+    const { organizationId, role } = session.user;
+
     // SUPER_ADMIN can specify org via query param
-    const targetOrgId = role === "SUPER_ADMIN" 
+    const targetOrgId = role === "SUPER_ADMIN"
       ? new URL(request.url).searchParams.get("orgId") || organizationId
       : organizationId;
 
