@@ -1,10 +1,25 @@
-import { PrismaClient, Role, MaterialType, MaterialUnit, QuoteStatus, ProjectStatus } from "@prisma/client";
+import { PrismaClient, Role, MaterialType, MaterialUnit, QuoteStatus, ProjectStatus, SupplierPaymentStatus } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("🌱 Seeding database...");
+
+  // 0. SUPER_ADMIN (sin organización - acceso global)
+  const adminPassword = await hashPassword("admin123");
+  await prisma.user.upsert({
+    where: { email: "admin@carpideck.com" },
+    update: { role: Role.SUPER_ADMIN, passwordHash: adminPassword },
+    create: {
+      email: "admin@carpideck.com",
+      passwordHash: adminPassword,
+      name: "Super Admin",
+      role: Role.SUPER_ADMIN,
+      active: true,
+    },
+  });
+  console.log("✅ SUPER_ADMIN creado: admin@carpideck.com / admin123");
 
   // 1. Crear organización demo
   const org = await prisma.organization.upsert({
@@ -579,11 +594,12 @@ async function main() {
   console.log("✅ Cliente sin email y borrador creados");
 
   console.log("\n🎉 Seed completado con éxito!");
-  console.log("\n📋 Credenciales de acceso:");
-  console.log("  Gerente:    gerente@demo.com    / demo123");
-  console.log("  Comercial:  comercial@demo.com  / demo123");
-  console.log("  Carpintero: carpintero@demo.com / demo123");
-}
+    console.log("\n📋 Credenciales de acceso:");
+    console.log("  SUPER_ADMIN: admin@carpideck.com  / admin123");
+    console.log("  Gerente:     gerente@demo.com     / demo123");
+    console.log("  Comercial:   comercial@demo.com   / demo123");
+    console.log("  Carpintero:  carpintero@demo.com  / demo123");
+  }
 
 main()
   .catch((e) => {
