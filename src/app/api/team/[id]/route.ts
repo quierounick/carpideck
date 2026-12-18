@@ -4,6 +4,7 @@ import { Role } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ALL_PERMISSIONS, effectivePermissions, overridesForSelection, PermissionOverrides } from "@/lib/permissions";
+import { can, forbidden } from "@/lib/rbac";
 
 const updateSchema = z.object({
   role: z.enum(["GERENTE", "COMERCIAL", "CARPINTERO"]).optional(),
@@ -23,9 +24,8 @@ export async function PATCH(
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
-    // SUPER_ADMIN and GERENTE can manage team
-    if (session.user.role !== "GERENTE" && session.user.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Solo el gerente o super admin puede modificar equipo" }, { status: 403 });
+    if (!can(session.user, "users:edit")) {
+      return forbidden();
     }
 
     const { id } = await params;
@@ -110,9 +110,8 @@ export async function DELETE(
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
-    // SUPER_ADMIN and GERENTE can manage team
-    if (session.user.role !== "GERENTE" && session.user.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Solo el gerente o super admin puede eliminar miembros" }, { status: 403 });
+    if (!can(session.user, "users:delete")) {
+      return forbidden();
     }
 
     const { id } = await params;
