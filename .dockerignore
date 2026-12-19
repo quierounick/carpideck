@@ -1,0 +1,44 @@
+# Node
+node_modules
+npm-debug.log
+yarn-error.log
+.env
+
+# Next.js build
+.next
+out
+next-env.d.ts
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+# Git
+.git
+.gitignore
+.github
+
+# Docs
+*.md
+LICENSE
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Test
+coverage
+.nyc_output
+
+# IDE
+.vscode
+.idea
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+.env.*
